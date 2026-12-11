@@ -28,6 +28,14 @@ if podman container exists vult-booking_agent && podman container exists vult-bo
   fi
 fi
 ./scripts/compose.sh workload up -d >/dev/null
+# From act 3 booking serves Agent's one-hour certificate, so it can only turn
+# healthy once Agent runs. Agent (profile act2) is not started by `up -d`, and
+# a stopped one lost its token with its tmpfs sink: deliver a fresh secret id
+# first, whenever Agent is not running, not only when its container is gone.
+act=$(cat "$BUILD_DIR/act" 2>/dev/null || echo 0)
+if [ "$act" -ge 2 ] && { [ "$redeliver" = 1 ] || [ "$(podman inspect vult-booking_agent --format '{{.State.Running}}' 2>/dev/null)" != true ]; }; then
+  ./scripts/ansible.sh agent || die "workload-up: Vault Agent did not come back (ansible/agent.yml)"
+fi
 for c in vult-booking vult-tide_agent; do
   for _ in $(seq 1 60); do
     [ "$(podman inspect "$c" --format '{{.State.Health.Status}}' 2>/dev/null)" = healthy ] && break
@@ -36,8 +44,4 @@ for c in vult-booking vult-tide_agent; do
   [ "$(podman inspect "$c" --format '{{.State.Health.Status}}')" = healthy ] || die "workload-up: $c is not healthy (podman logs $c)"
 done
 ./scripts/compose.sh workload rm -f booking-init >/dev/null 2>&1 || true
-act=$(cat "$BUILD_DIR/act" 2>/dev/null || echo 0)
-if [ "$act" -ge 2 ] && { [ "$redeliver" = 1 ] || ! podman container exists vult-booking_agent; }; then
-  ./scripts/ansible.sh agent || die "workload-up: Vault Agent did not come back (ansible/agent.yml)"
-fi
 echo "workload-up: booking https://localhost:$(vult_conf VULT_PORT_BOOKING) ($(curl -sS --cacert vault-tls/ca-chain.pem "https://localhost:$(vult_conf VULT_PORT_BOOKING)/healthz" | jq -c '{database, credential, tls}')), tide-agent internal"

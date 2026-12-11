@@ -10,7 +10,9 @@ source "$(dirname -- "$0")/common.sh"
 podman info >/dev/null 2>&1 || die "down: Podman does not answer (is the machine running?); nothing was stopped"
 "$VULT_ROOT/scripts/runner.sh" stop >/dev/null || true
 for stack in app workload ai cloud data identity vault seal; do
-  "$VULT_ROOT/scripts/compose.sh" "$stack" stop >/dev/null 2>&1 || true
+  # Vault Agent (act 2 on) has profile act2: without it, stop skips Agent.
+  profile=(); [ "$stack" = workload ] && profile=(--profile act2)
+  "$VULT_ROOT/scripts/compose.sh" "$stack" ${profile[@]+"${profile[@]}"} stop >/dev/null 2>&1 || true
 done
 left=$(podman ps --filter name=^vult- --filter status=running --format '{{.Names}}' | paste -sd' ' -)
 [ -z "$left" ] || die "down: still running: $left (podman logs <name>, then make down again)"
