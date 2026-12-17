@@ -183,6 +183,9 @@ const routes = {
   },
   'GET /api/witness': async (req) => {
     sessions.get(req);
+    // The act cards poll this, not the scoreboard: without its own fresh run,
+    // they kept the answers from before the act ("still works").
+    await freshWitness();
     let history = [];
     try {
       history = readdirSync(`${BUILD}/witness/history`).filter((f) => f.endsWith('.json')).sort().reverse().slice(0, 50);

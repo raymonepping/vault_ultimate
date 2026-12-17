@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The act cards re-ask the witness: `GET /api/witness` starts a fresh run
+  when the last is older than 15 s, as the scoreboard does. Before, a run of
+  acts on the acts page kept showing the pre-act answers ("still works").
+
 ## 1.0.0 (2026-11-13)
 
 Zero Standing Secrets: the lab rebuilt around Tidewell Ferries' booking app.
